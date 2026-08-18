@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" 
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.traffic.mapper.HighwaySectionMapper">
+    
+    <resultMap id="HighwaySectionResultMap" type="com.traffic.entity.HighwaySection">
+        <id property="id" column="id"/>
+        <result property="sectionId" column="section_id"/>
+        <result property="sectionName" column="section_name"/>
+        <result property="highway" column="highway"/>
+        <result property="startMileage" column="start_mileage"/>
+        <result property="endMileage" column="end_mileage"/>
+        <result property="laneCount" column="lane_count"/>
+        <result property="speedLimit" column="speed_limit"/>
+        <result property="status" column="status"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+    
+    <insert id="insert" parameterType="com.traffic.entity.HighwaySection" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO highway_section (section_id, section_name, highway, start_mileage, 
+                                     end_mileage, lane_count, speed_limit, status, create_time)
+        VALUES (#{sectionId}, #{sectionName}, #{highway}, #{startMileage}, 
+                #{endMileage}, #{laneCount}, #{speedLimit}, #{status}, #{createTime})
+    </insert>
+    
+    <select id="selectById" resultMap="HighwaySectionResultMap">
+        SELECT * FROM highway_section WHERE id = #{id}
+    </select>
+    
+    <select id="selectBySectionId" resultMap="HighwaySectionResultMap">
+        SELECT * FROM highway_section WHERE section_id = #{sectionId}
+    </select>
+    
+    <select id="selectAll" resultMap="HighwaySectionResultMap">
+        SELECT * FROM highway_section 
+        WHERE status = 'ACTIVE'
+        ORDER BY highway, start_mileage
+    </select>
+    
+    <select id="selectByHighway" resultMap="HighwaySectionResultMap">
+        SELECT * FROM highway_section 
+        WHERE highway = #{highway} AND status = 'ACTIVE'
+        ORDER BY start_mileage
+    </select>
+    
+    <update id="update" parameterType="com.traffic.entity.HighwaySection">
+        UPDATE highway_section 
+        SET section_name = #{sectionName},
+            highway = #{highway},
+            start_mileage = #{startMileage},
+            end_mileage = #{endMileage},
+            lane_count = #{laneCount},
+            speed_limit = #{speedLimit},
+            status = #{status}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM highway_section WHERE id = #{id}
+    </delete>
+
+</mapper>

@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" 
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.traffic.mapper.TrafficDataMapper">
+    
+    <resultMap id="TrafficDataResultMap" type="com.traffic.entity.TrafficData">
+        <id property="id" column="id"/>
+        <result property="sectionId" column="section_id"/>
+        <result property="sectionName" column="section_name"/>
+        <result property="vehicleCount" column="vehicle_count"/>
+        <result property="avgSpeed" column="avg_speed"/>
+        <result property="density" column="density"/>
+        <result property="laneOccupancy" column="lane_occupancy"/>
+        <result property="status" column="status"/>
+        <result property="lng" column="lng"/>
+        <result property="lat" column="lat"/>
+        <result property="collectTime" column="collect_time"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+    
+    <insert id="insert" parameterType="com.traffic.entity.TrafficData" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO traffic_data (section_id, section_name, vehicle_count, avg_speed,
+                                  density, lane_occupancy, status, lng, lat, collect_time, create_time)
+        VALUES (#{sectionId}, #{sectionName}, #{vehicleCount}, #{avgSpeed},
+                #{density}, #{laneOccupancy}, #{status}, #{lng}, #{lat}, #{collectTime}, #{createTime})
+    </insert>
+    
+    <select id="selectById" resultMap="TrafficDataResultMap">
+        SELECT * FROM traffic_data WHERE id = #{id}
+    </select>
+    
+    <select id="selectBySectionId" resultMap="TrafficDataResultMap">
+        SELECT * FROM traffic_data 
+        WHERE section_id = #{sectionId}
+        ORDER BY collect_time DESC
+        LIMIT 100
+    </select>
+    
+    <select id="selectByTimeRange" resultMap="TrafficDataResultMap">
+        SELECT * FROM traffic_data 
+        WHERE collect_time BETWEEN #{startTime} AND #{endTime}
+        ORDER BY collect_time DESC
+    </select>
+    
+    <select id="selectLatestData" resultMap="TrafficDataResultMap">
+        SELECT * FROM traffic_data 
+        ORDER BY collect_time DESC
+        LIMIT #{limit}
+    </select>
+    
+    <select id="selectByStatus" resultMap="TrafficDataResultMap">
+        SELECT * FROM traffic_data 
+        WHERE status = #{status}
+        ORDER BY collect_time DESC
+    </select>
+    
+    <update id="updateStatus">
+        UPDATE traffic_data 
+        SET status = #{status}
+        WHERE id = #{id}
+    </update>
+
+    <select id="countDistinctSections" resultType="int">
+        SELECT COUNT(DISTINCT section_id) FROM traffic_data
+    </select>
+
+    <select id="avgSpeedByHour" resultType="java.util.Map">
+        SELECT DATE_FORMAT(collect_time, '%m-%d %H:00') AS hour,
+               ROUND(AVG(avg_speed), 1) AS avgSpeed,
+               ROUND(AVG(vehicle_count), 0) AS avgCount
+        FROM traffic_data
+        WHERE collect_time >= DATE_SUB(NOW(), INTERVAL #{hours} HOUR)
+        <if test="sectionId != null and sectionId != ''">
+            AND section_id = #{sectionId}
+        </if>
+        GROUP BY DATE_FORMAT(collect_time, '%Y-%m-%d %H')
+        ORDER BY DATE_FORMAT(collect_time, '%Y-%m-%d %H')
+    </select>
+
+    <select id="countByStatus" resultType="java.util.Map">
+        SELECT status, COUNT(*) AS cnt
+        FROM (
+            SELECT t1.status FROM traffic_data t1
+            INNER JOIN (
+                SELECT section_id, MAX(collect_time) AS max_time
+                FROM traffic_data GROUP BY section_id
+            ) t2 ON t1.section_id = t2.section_id AND t1.collect_time = t2.max_time
+        ) latest
+        GROUP BY status
+    </select>
+
+    <select id="selectLatestPerSection" resultMap="TrafficDataResultMap">
+        SELECT t1.* FROM traffic_data t1
+        INNER JOIN (
+            SELECT section_id, MAX(collect_time) AS max_time
+            FROM traffic_data
+            GROUP BY section_id
+        ) t2 ON t1.section_id = t2.section_id AND t1.collect_time = t2.max_time
+    </select>
+
+</mapper>

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" 
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.traffic.mapper.AlertMapper">
+    
+    <resultMap id="AlertResultMap" type="com.traffic.entity.Alert">
+        <id property="id" column="id"/>
+        <result property="sectionId" column="section_id"/>
+        <result property="sectionName" column="section_name"/>
+        <result property="alertType" column="alert_type"/>
+        <result property="alertLevel" column="alert_level"/>
+        <result property="description" column="description"/>
+        <result property="status" column="status"/>
+        <result property="lng" column="lng"/>
+        <result property="lat" column="lat"/>
+        <result property="alertTime" column="alert_time"/>
+        <result property="resolveTime" column="resolve_time"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+    
+    <insert id="insert" parameterType="com.traffic.entity.Alert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO alert (section_id, section_name, alert_type, alert_level, 
+                          description, status, lng, lat, alert_time, create_time)
+        VALUES (#{sectionId}, #{sectionName}, #{alertType}, #{alertLevel}, 
+                #{description}, #{status}, #{lng}, #{lat}, #{alertTime}, #{createTime})
+    </insert>
+    
+    <select id="selectById" resultMap="AlertResultMap">
+        SELECT * FROM alert WHERE id = #{id}
+    </select>
+    
+    <!-- 只返回 7 天内的活跃预警，超期自动不展示 -->
+    <select id="selectActiveAlerts" resultMap="AlertResultMap">
+        SELECT * FROM alert 
+        WHERE status = 'ACTIVE'
+          AND alert_time >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+        ORDER BY alert_time DESC
+    </select>
+    
+    <select id="selectBySectionId" resultMap="AlertResultMap">
+        SELECT * FROM alert 
+        WHERE section_id = #{sectionId}
+        ORDER BY alert_time DESC
+    </select>
+    
+    <select id="selectByAlertLevel" resultMap="AlertResultMap">
+        SELECT * FROM alert 
+        WHERE alert_level = #{alertLevel}
+        ORDER BY alert_time DESC
+    </select>
+    
+    <update id="updateStatus">
+        UPDATE alert 
+        SET status = #{status}
+        WHERE id = #{id}
+    </update>
+    
+    <update id="resolveAlert">
+        UPDATE alert 
+        SET status = 'RESOLVED', resolve_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 将超过 7 天的活跃预警批量标记为已解除 -->
+    <update id="expireOldAlerts">
+        UPDATE alert
+        SET status = 'RESOLVED', resolve_time = NOW()
+        WHERE status = 'ACTIVE'
+          AND alert_time &lt; DATE_SUB(NOW(), INTERVAL 7 DAY)
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM alert WHERE id = #{id}
+    </delete>
+
+    <select id="selectByKeyword" resultMap="AlertResultMap">
+        SELECT * FROM alert
+        WHERE section_name LIKE CONCAT('%', #{keyword}, '%')
+        ORDER BY alert_time DESC
+        LIMIT 50
+    </select>
+
+    <select id="countByLevel" resultType="java.util.Map">
+        SELECT alert_level AS level, COUNT(*) AS cnt
+        FROM alert
+        WHERE status = 'ACTIVE'
+          AND alert_time >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+        GROUP BY alert_level
+    </select>
+
+    <select id="countByHour" resultType="java.util.Map">
+        SELECT DATE_FORMAT(alert_time, '%m-%d %H:00') AS hour, COUNT(*) AS cnt
+        FROM alert
+        WHERE alert_time >= DATE_SUB(NOW(), INTERVAL #{hours} HOUR)
+        GROUP BY DATE_FORMAT(alert_time, '%Y-%m-%d %H')
+        ORDER BY DATE_FORMAT(alert_time, '%Y-%m-%d %H')
+    </select>
+
+    <select id="countBySectionTop" resultType="java.util.Map">
+        SELECT section_name AS sectionName, COUNT(*) AS cnt
+        FROM alert
+        WHERE alert_time >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+        GROUP BY section_name
+        ORDER BY cnt DESC
+        LIMIT #{topN}
+    </select>
+
+</mapper>

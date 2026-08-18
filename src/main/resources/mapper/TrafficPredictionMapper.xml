@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.traffic.mapper.TrafficPredictionMapper">
+
+    <!-- 查询指定路段未来预测（predict_time > NOW()） -->
+    <select id="selectBySectionId" resultType="java.util.Map">
+        SELECT section_id      AS sectionId,
+               section_name    AS sectionName,
+               IFNULL(direction, '') AS direction,
+               DATE_FORMAT(predict_time, '%Y-%m-%d %H:%i:%s') AS predictTime,
+               pred_speed      AS predSpeed,
+               pred_status     AS predStatus,
+               confidence
+        FROM traffic_prediction
+        WHERE section_id = #{sectionId}
+          AND predict_time > NOW()
+        ORDER BY predict_time
+    </select>
+
+    <!-- 所有路段最近一条未来预测（含坐标，用于地图标注） -->
+    <select id="selectLatestAll" resultType="java.util.Map">
+        SELECT p.section_id                AS sectionId,
+               p.section_name              AS sectionName,
+               IFNULL(p.direction, '')     AS direction,
+               DATE_FORMAT(p.predict_time, '%Y-%m-%d %H:%i:%s') AS predictTime,
+               p.pred_speed                AS predSpeed,
+               p.pred_status               AS predStatus,
+               p.confidence,
+               t.lng,
+               t.lat
+        FROM traffic_prediction p
+        INNER JOIN (
+            SELECT section_id, MIN(predict_time) AS min_time
+            FROM traffic_prediction
+            WHERE predict_time > NOW()
+            GROUP BY section_id
+        ) latest ON p.section_id = latest.section_id AND p.predict_time = latest.min_time
+        LEFT JOIN traffic_data t ON p.section_id = t.section_id
+        ORDER BY p.section_id
+    </select>
+
+</mapper>
